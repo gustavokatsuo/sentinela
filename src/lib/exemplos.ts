@@ -1,5 +1,10 @@
 // Exemplos fictícios para demonstração (sem dados pessoais reais).
-export const EXEMPLOS = [
+export const EXEMPLOS: { rotulo: string; texto: string; imagem?: string }[] = [
+  {
+    rotulo: "Print de conversa",
+    texto: "",
+    imagem: "/exemplos/print-golpe.png",
+  },
   {
     rotulo: "Falso banco",
     texto:
@@ -14,6 +19,11 @@ export const EXEMPLOS = [
     rotulo: "Falsa entrega",
     texto:
       "CORREIOS: Sua encomenda BR4829301BR está retida por falta de pagamento da taxa alfandegária (R$ 47,80). Pague via Pix em até 24h ou ela será devolvida: bit.ly/correios-taxa-br",
+  },
+  {
+    rotulo: "Boleto falso",
+    texto:
+      "ENEL INFORMA: Identificamos que sua conta de luz está em atraso. Para evitar o corte do fornecimento amanhã, pague hoje com desconto. Linha digitável: 29091.23453 67890.123457 67890.123457 9 16480000028743. Dúvidas no WhatsApp (11) 94512-3378",
   },
   {
     rotulo: "Mensagem legítima",

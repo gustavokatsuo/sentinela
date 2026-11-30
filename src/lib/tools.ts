@@ -1,5 +1,7 @@
 import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { analisarLinhaDigitavel } from "./boleto";
+import { analisarTelefone } from "./telefone";
 
 export type Emit = (event: Record<string, unknown>) => void;
 
@@ -219,11 +221,55 @@ export function criarFerramentas(emit: Emit, onVeredito: (v: Veredito) => void) 
         chave: c,
         tipo,
         formato_valido: valida,
-        observacao: tipo.startsWith("CPF") || tipo.startsWith("telefone")
-          ? "Chave de pessoa física: empresas, bancos e órgãos públicos recebem por CNPJ."
-          : undefined,
+        observacao:
+          tipo.startsWith("CPF") || tipo.startsWith("telefone")
+            ? "Chave de pessoa física: empresas, bancos e órgãos públicos recebem por CNPJ."
+            : tipo === "e-mail" && /@(gmail|hotmail|outlook|yahoo|live|icloud|bol|uol|terra|proton(mail)?)\./i.test(c)
+              ? "E-mail de provedor gratuito: empresas de verdade recebem por CNPJ ou e-mail do próprio domínio."
+              : undefined,
       };
       emit({ type: "tool_result", tool: "verificar_chave_pix", result: out });
+      return JSON.stringify(out);
+    },
+  });
+
+  const verificarBoleto = betaZodTool({
+    name: "verificar_boleto",
+    description:
+      "Valida a linha digitável de um boleto (47 dígitos bancário ou 48 de conta de consumo/tributo): confere os dígitos verificadores (detecta boleto adulterado), identifica o banco emissor, o valor e o vencimento. Use para toda linha digitável ou código de barras presente na mensagem ou no print. Importante: contas de luz, água, gás e telefone e tributos normalmente usam o padrão de arrecadação (começa com 8); uma 'conta de luz' em boleto bancário de uma instituição de pagamento é suspeita.",
+    inputSchema: z.object({ linha: z.string().describe("A linha digitável exatamente como aparece") }),
+    run: async ({ linha }) => {
+      const r = analisarLinhaDigitavel(linha);
+      let out: Record<string, unknown> = { ...r };
+      if (r.tipo === "bancario") {
+        let banco: string | null = null;
+        try {
+          const b = await fetchJson(`https://brasilapi.com.br/api/banks/v1/${Number(r.codigo_banco)}`, 4000);
+          banco = b.fullName || b.name;
+        } catch {
+          banco = null;
+        }
+        out = {
+          ...out,
+          banco_emissor: banco ?? `Código ${r.codigo_banco} (não encontrado na lista de bancos)`,
+          observacao:
+            "O banco emissor é quem registra o boleto, não necessariamente a empresa cobradora. Antes de pagar, confira no app do seu banco se o nome do beneficiário é a empresa esperada.",
+        };
+      }
+      delete out.codigo_barras;
+      emit({ type: "tool_result", tool: "verificar_boleto", result: out });
+      return JSON.stringify(out);
+    },
+  });
+
+  const verificarTelefone = betaZodTool({
+    name: "verificar_telefone",
+    description:
+      "Analisa um número de telefone: se é celular, fixo, 0800, número de capitais (4004) ou estrangeiro, se o DDD existe e de qual estado é. Use para telefones citados na mensagem (para ligar, chamar no WhatsApp ou que enviaram a mensagem). Não use para chaves Pix: para isso existe verificar_chave_pix.",
+    inputSchema: z.object({ numero: z.string() }),
+    run: async ({ numero }) => {
+      const out = analisarTelefone(numero);
+      emit({ type: "tool_result", tool: "verificar_telefone", result: out });
       return JSON.stringify(out);
     },
   });
@@ -239,7 +285,7 @@ export function criarFerramentas(emit: Emit, onVeredito: (v: Veredito) => void) 
     },
   });
 
-  return [consultarCnpj, analisarLink, verificarChavePix, emitirVeredito];
+  return [consultarCnpj, analisarLink, verificarChavePix, verificarBoleto, verificarTelefone, emitirVeredito];
 }
 
 export const VereditoSchema = z.object({

@@ -267,5 +267,271 @@
     }
    }
   }
+ ],
+ "img:2a7a3065758e94af4f0b6b609015409a185d8a14bfb5ca8137b0b9341b051ce8": [
+  {
+   "t": 1096,
+   "ev": {
+    "type": "step",
+    "tool": "consultar_cnpj",
+    "input": {
+     "cnpj": "12.345.678/0001-00"
+    }
+   }
+  },
+  {
+   "t": 2193,
+   "ev": {
+    "type": "step",
+    "tool": "analisar_link",
+    "input": {
+     "url": "magalu-vagas-oficial.online/cadastro"
+    }
+   }
+  },
+  {
+   "t": 3289,
+   "ev": {
+    "type": "step",
+    "tool": "verificar_chave_pix",
+    "input": {
+     "chave": "rh.vagas.magalu@gmail.com"
+    }
+   }
+  },
+  {
+   "t": 4385,
+   "ev": {
+    "type": "step",
+    "tool": "verificar_telefone",
+    "input": {
+     "numero": "+55 21 98877-1020"
+    }
+   }
+  },
+  {
+   "t": 5482,
+   "ev": {
+    "type": "tool_result",
+    "tool": "consultar_cnpj",
+    "result": {
+     "cnpj": "12.345.678/0001-00",
+     "valido": false,
+     "observacao": "Dígitos verificadores inválidos: este CNPJ não pode existir."
+    }
+   }
+  },
+  {
+   "t": 6578,
+   "ev": {
+    "type": "tool_result",
+    "tool": "verificar_chave_pix",
+    "result": {
+     "chave": "rh.vagas.magalu@gmail.com",
+     "tipo": "e-mail",
+     "formato_valido": true,
+     "observacao": "E-mail de provedor gratuito: empresas de verdade recebem por CNPJ ou e-mail do próprio domínio."
+    }
+   }
+  },
+  {
+   "t": 7674,
+   "ev": {
+    "type": "tool_result",
+    "tool": "verificar_telefone",
+    "result": {
+     "numero": "+55 21 98877-1020",
+     "tipo": "celular",
+     "ddd": "21",
+     "uf": "RJ",
+     "alertas": [],
+     "observacoes": [
+      "Número de celular de pessoa física. Bancos e empresas não costumam cobrar ou pedir dados por celular pessoal."
+     ]
+    }
+   }
+  },
+  {
+   "t": 8771,
+   "ev": {
+    "type": "tool_result",
+    "tool": "analisar_link",
+    "result": {
+     "url": "magalu-vagas-oficial.online/cadastro",
+     "host": "magalu-vagas-oficial.online",
+     "dominio": "magalu-vagas-oficial.online",
+     "marca_imitada": "magalu",
+     "registro": {
+      "consultado": false,
+      "erro": "RDAP indisponível ou domínio inexistente (HTTP 404)"
+     },
+     "alertas": [
+      "Terminação .online é muito usada em golpes",
+      "Muitos hífens no domínio, padrão comum em sites falsos",
+      "Cita \"magalu\" no endereço, mas o site oficial é magazineluiza.com.br ou magalu.com"
+     ]
+    }
+   }
+  },
+  {
+   "t": 9867,
+   "ev": {
+    "type": "verdict",
+    "verdict": {
+     "risco": 97,
+     "classificacao": "golpe",
+     "tipo_golpe": "Falsa vaga de emprego (falsa Magalu, taxa de treinamento)",
+     "resumo": "É um golpe. Alguém se passando por RH da Magalu oferece um emprego fácil e bem pago e pede um pagamento de R$ 49,90 por Pix para \"garantir a vaga\". A Magalu não cobra taxa de candidatos.",
+     "sinais": [
+      {
+       "sinal": "Cobrança de taxa para contratar",
+       "evidencia": "A mensagem pede R$ 49,90 de 'taxa do kit de treinamento' para garantir a vaga. Empresas sérias não cobram do candidato para contratar.",
+       "gravidade": "alta"
+      },
+      {
+       "sinal": "CNPJ inválido",
+       "evidencia": "O CNPJ 12.345.678/0001-00 tem dígitos verificadores inválidos. Ele não pode existir na Receita Federal. Parece um número de exemplo, inventado para parecer oficial.",
+       "gravidade": "alta"
+      },
+      {
+       "sinal": "Pix para e-mail de provedor gratuito",
+       "evidencia": "A chave Pix é rh.vagas.magalu@gmail.com, um Gmail comum. Empresas de verdade usam o domínio próprio ou CNPJ, não Gmail.",
+       "gravidade": "alta"
+      },
+      {
+       "sinal": "Link com endereço falso da Magalu",
+       "evidencia": "O link magalu-vagas-oficial.online/cadastro imita a marca Magalu, usa a terminação .online (muito usada em golpes) e muitos hífens. O site oficial é magazineluiza.com.br ou magalu.com. O domínio não tem registro verificável.",
+       "gravidade": "alta"
+      },
+      {
+       "sinal": "Contato por celular pessoal",
+       "evidencia": "O número +55 21 98877-1020 é um celular de pessoa física do RJ. O RH de uma grande empresa não contataria candidatos assim, sem aviso prévio.",
+       "gravidade": "media"
+      },
+      {
+       "sinal": "Promessa de ganho alto e fácil e urgência",
+       "evidencia": "Oferece R$ 350 por dia só avaliando produtos pelo celular e diz que restam só 3 vagas hoje. Isso é típico de golpe: pressiona para agir rápido sem pensar.",
+       "gravidade": "media"
+      },
+      {
+       "sinal": "Vaga que não existe no processo normal",
+       "evidencia": "Não há entrevista, currículo enviado ou processo seletivo. A mensagem diz que o currículo foi 'selecionado' do nada. Esse modelo de 'avaliador de produtos' é golpe conhecido.",
+       "gravidade": "media"
+      }
+     ],
+     "o_que_fazer": [
+      "Não pague a taxa de R$ 49,90 e não faça nenhum Pix para rh.vagas.magalu@gmail.com.",
+      "Não abra o link magalu-vagas-oficial.online e não preencha cadastro com CPF, dados bancários ou fotos de documentos.",
+      "Bloqueie o número +55 21 98877-1020 e denuncie a mensagem no WhatsApp (toque e segure a mensagem e escolha denunciar).",
+      "Se você já pagou, procure seu banco agora, peça para contestar o Pix e registre um Boletim de Ocorrência, de preferência online pela delegacia virtual do seu estado.",
+      "Para conferir vagas reais, acesse apenas o site oficial da Magalu (magazineluiza.com.br ou magalu.com, aba Carreiras), digitando o endereço você mesmo."
+     ],
+     "mensagem_familia": "Gente, cuidado com mensagens de \"RH da Magalu\" oferecendo vaga com R$ 350 por dia avaliando produtos pelo celular. É golpe. Pedem uma taxa de R$ 49,90 por Pix e um link falso. Empresa de verdade não cobra para contratar. Se receberem, bloqueiem e não paguem nada. Passem para frente!"
+    }
+   }
+  }
+ ],
+ "ENEL INFORMA: Identificamos que sua conta de luz está em atraso. Para evitar o corte do fornecimento amanhã, pague hoje com desconto. Linha digitável: 29091.23453 67890.123457 67890.123457 9 16480000028743. Dúvidas no WhatsApp (11) 94512-3378": [
+  {
+   "t": 1819,
+   "ev": {
+    "type": "step",
+    "tool": "verificar_boleto",
+    "input": {
+     "linha": "29091.23453 67890.123457 67890.123457 9 16480000028743"
+    }
+   }
+  },
+  {
+   "t": 3638,
+   "ev": {
+    "type": "step",
+    "tool": "verificar_telefone",
+    "input": {
+     "numero": "(11) 94512-3378"
+    }
+   }
+  },
+  {
+   "t": 5456,
+   "ev": {
+    "type": "tool_result",
+    "tool": "verificar_telefone",
+    "result": {
+     "numero": "(11) 94512-3378",
+     "tipo": "celular",
+     "ddd": "11",
+     "uf": "SP",
+     "alertas": [],
+     "observacoes": [
+      "Número de celular de pessoa física. Bancos e empresas não costumam cobrar ou pedir dados por celular pessoal."
+     ]
+    }
+   }
+  },
+  {
+   "t": 7275,
+   "ev": {
+    "type": "tool_result",
+    "tool": "verificar_boleto",
+    "result": {
+     "tipo": "bancario",
+     "valido": true,
+     "problemas": [],
+     "codigo_banco": "290",
+     "valor": 287.43,
+     "vencimento": "2026-12-02",
+     "banco_emissor": "PAGSEGURO INTERNET INSTITUIÇÃO DE PAGAMENTO S.A.",
+     "observacao": "O banco emissor é quem registra o boleto, não necessariamente a empresa cobradora. Antes de pagar, confira no app do seu banco se o nome do beneficiário é a empresa esperada."
+    }
+   }
+  },
+  {
+   "t": 9094,
+   "ev": {
+    "type": "verdict",
+    "verdict": {
+     "risco": 92,
+     "classificacao": "golpe",
+     "tipo_golpe": "Boleto falso (falsa conta de luz da Enel)",
+     "resumo": "Essa mensagem é muito provavelmente um golpe. O boleto é de um tipo que a Enel não usa para conta de luz, e o telefone é de um celular pessoal, não de empresa.",
+     "sinais": [
+      {
+       "sinal": "Boleto de tipo errado para conta de luz",
+       "evidencia": "A linha digitável começa com 2 (boleto bancário), mas contas de luz e outros serviços usam o padrão de arrecadação, que começa com 8. A validação mostrou que o boleto é 'bancário' e foi emitido pela PagSeguro, uma instituição de pagamento, e não por uma distribuidora de energia.",
+       "gravidade": "alta"
+      },
+      {
+       "sinal": "Banco emissor não condiz com a Enel",
+       "evidencia": "O boleto foi registrado pela PagSeguro Internet Instituição de Pagamento S.A. A cobrança é de uma empresa, mas o nome do beneficiário não aparece na mensagem, e o registro não bate com uma conta de energia.",
+       "gravidade": "alta"
+      },
+      {
+       "sinal": "Contato por celular pessoal",
+       "evidencia": "O número (11) 94512-3378 é um celular comum de pessoa física (DDD 11, São Paulo). Empresas como a Enel não costumam atender dúvidas nem cobrar por celular pessoal.",
+       "gravidade": "media"
+      },
+      {
+       "sinal": "Urgência e ameaça de corte",
+       "evidencia": "A mensagem diz 'pague hoje' e fala em corte 'amanhã' para pressionar a pessoa a pagar sem pensar. Também oferece 'desconto' para pagamento imediato, um truque comum.",
+       "gravidade": "media"
+      },
+      {
+       "sinal": "Datas que não fazem sentido",
+       "evidencia": "A mensagem pede pagamento hoje, mas o boleto tem vencimento em 02/12/2026, longe da data de corte anunciada. Essa diferença é uma inconsistência.",
+       "gravidade": "media"
+      }
+     ],
+     "o_que_fazer": [
+      "Não pague o boleto e não clique em nada que venha com a mensagem.",
+      "Não ligue nem responda para o número (11) 94512-3378.",
+      "Para saber se existe alguma pendência de verdade, entre no site ou aplicativo oficial da Enel, ou ligue para o número que está na sua própria conta de luz anterior. Não use os contatos da mensagem.",
+      "Se já pagou ou informou dados, entre em contato com o seu banco agora, peça o bloqueio e registre um boletim de ocorrência.",
+      "Se algum familiar receber a mesma mensagem, avise para não pagar."
+     ],
+     "mensagem_familia": "Atenção, família! Recebi uma mensagem dizendo ser da Enel, com um boleto e ameaça de corte de luz para pagar hoje. É golpe: o boleto não é do tipo que a Enel usa, e o contato é um celular pessoal. Não paguem nada e não respondam esse número. Se tiverem dúvida sobre a conta de luz, falem com a Enel pelos canais oficiais da conta de vocês. Passem para frente, por favor."
+    }
+   }
+  }
  ]
 }

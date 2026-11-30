@@ -13,7 +13,13 @@ const NOMES: Record<string, { tag: string; titulo: string }> = {
   consultar_cnpj: { tag: "CNPJ", titulo: "Consultando o CNPJ na Receita Federal" },
   analisar_link: { tag: "LINK", titulo: "Analisando o link, sem abrir" },
   verificar_chave_pix: { tag: "PIX", titulo: "Verificando a chave Pix" },
+  verificar_boleto: { tag: "BOLETO", titulo: "Validando o boleto" },
+  verificar_telefone: { tag: "TEL", titulo: "Analisando o telefone" },
 };
+
+const brl = (v: unknown) =>
+  typeof v === "number" ? v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "valor não informado";
+const dataBr = (iso: unknown) => (typeof iso === "string" ? iso.split("-").reverse().join("/") : "sem vencimento");
 
 /* ---------- Ícones (SVG inline) ---------- */
 
@@ -72,8 +78,24 @@ function resumoResultado(tool: string, r: Record<string, unknown>): { linhas: st
   if (tool === "verificar_chave_pix") {
     const tipo = String(r.tipo ?? "").split(" (")[0];
     return r.observacao
-      ? { linhas: [`Chave do tipo ${tipo}, que é de pessoa física. Empresas, bancos e órgãos públicos recebem por CNPJ.`], ruim: true }
+      ? { linhas: [`Chave do tipo ${tipo}.`, String(r.observacao)], ruim: true }
       : { linhas: [`Chave do tipo ${tipo}.`], ruim: false };
+  }
+  if (tool === "verificar_boleto") {
+    const problemas = (r.problemas as string[]) ?? [];
+    if (r.tipo === "desconhecido") return { linhas: problemas, ruim: true };
+    const linhas =
+      r.tipo === "bancario"
+        ? [`Boleto bancário emitido por: ${r.banco_emissor}`, `${brl(r.valor)} · vencimento ${dataBr(r.vencimento)}`]
+        : [`Conta de consumo ou tributo: ${r.segmento}`, brl(r.valor)];
+    if (problemas.length) linhas.unshift(`Boleto adulterado: ${problemas.join("; ")}`);
+    return { linhas, ruim: problemas.length > 0 };
+  }
+  if (tool === "verificar_telefone") {
+    const alertas = (r.alertas as string[]) ?? [];
+    const obs = (r.observacoes as string[]) ?? [];
+    const base = `Telefone ${r.tipo}${r.uf ? ` · DDD ${r.ddd} (${r.uf})` : ""}`;
+    return { linhas: [base, ...alertas, ...obs], ruim: alertas.length > 0 };
   }
   return { linhas: [], ruim: false };
 }
@@ -267,8 +289,8 @@ export default function Home() {
             <span className="text-emerald-400">A Sentinela investiga.</span>
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-balance text-slate-400">
-            Cole a mensagem ou envie o print. Um agente de IA confere o CNPJ, o link e a chave Pix em fontes oficiais e te
-            diz, com provas, se é golpe.
+            Cole a mensagem ou envie o print. Um agente de IA confere CNPJ, link, chave Pix, boleto e telefone e te diz,
+            com provas, se é golpe.
           </p>
         </header>
 
@@ -343,9 +365,13 @@ export default function Home() {
           {EXEMPLOS.map((ex) => (
             <button
               key={ex.rotulo}
-              onClick={() => {
+              onClick={async () => {
                 setTexto(ex.texto);
                 setImagem(null);
+                if (ex.imagem) {
+                  const blob = await (await fetch(ex.imagem)).blob();
+                  lerArquivo(new File([blob], "print.png", { type: blob.type || "image/png" }));
+                }
               }}
               className="rounded-full border border-white/10 bg-white/[0.02] px-3 py-1 text-slate-300 transition hover:border-emerald-400/40 hover:text-emerald-200"
             >
@@ -377,6 +403,21 @@ export default function Home() {
                     titulo: "Para quem vai o dinheiro?",
                     texto: "Identifica se a chave Pix é de pessoa física, quando a mensagem diz ser de uma empresa.",
                   },
+                  {
+                    tag: "BOLETO",
+                    titulo: "O boleto é verdadeiro?",
+                    texto: "Confere os dígitos verificadores, o banco emissor, o valor e o vencimento da linha digitável.",
+                  },
+                  {
+                    tag: "TEL",
+                    titulo: "Quem está falando?",
+                    texto: "Valida o DDD e identifica celular pessoal, 0800 ou número estrangeiro.",
+                  },
+                  {
+                    tag: "IA",
+                    titulo: "Qual é a manipulação?",
+                    texto: "Reconhece urgência, ameaça, pedido de sigilo e troca de número, e explica em português simples.",
+                  },
                 ].map((c) => (
                   <div key={c.tag} className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
                     <span className="rounded border border-emerald-400/30 px-1.5 py-0.5 font-mono text-[0.65rem] tracking-wider text-emerald-300">
@@ -387,9 +428,33 @@ export default function Home() {
                   </div>
                 ))}
               </div>
-              <p className="mt-4 text-center text-sm text-slate-400">
-                Depois, a IA analisa a <strong className="font-medium text-slate-200">engenharia social</strong> (urgência,
-                ameaça, pedido de sigilo, troca de número) e entrega o veredito com as provas.
+            </section>
+
+            <section className="mt-16 rounded-2xl border border-white/10 bg-white/[0.02] p-6 sm:p-8">
+              <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Por que a Sentinela existe</h2>
+              <div className="mt-5 grid gap-6 sm:grid-cols-3">
+                {[
+                  ["2,26 milhões", "de estelionatos registrados no Brasil em 2025"],
+                  ["258 por hora", "é o ritmo dos golpes registrados, mais de 4 por minuto"],
+                  ["+430%", "de aumento nos registros de estelionato desde 2018"],
+                ].map(([n, d]) => (
+                  <div key={n}>
+                    <div className="text-3xl font-semibold tracking-tight text-emerald-400 tabular-nums">{n}</div>
+                    <div className="mt-1 text-sm leading-relaxed text-slate-400">{d}</div>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-6 leading-relaxed text-slate-300">
+                O golpe migrou para o celular e mira quem tem menos familiaridade com tecnologia: pais, avós e pequenos
+                comerciantes. A Sentinela coloca uma perita digital no bolso de qualquer pessoa, de graça, sem cadastro e em
+                português simples. E o alerta para a família faz a proteção chegar antes do golpe.
+              </p>
+              <p className="mt-4 text-xs text-slate-500">
+                Fonte: 20º Anuário Brasileiro de Segurança Pública,{" "}
+                <a href="https://forumseguranca.org.br" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-slate-300">
+                  Fórum Brasileiro de Segurança Pública
+                </a>{" "}
+                (2026).
               </p>
             </section>
 
@@ -426,7 +491,7 @@ export default function Home() {
                     status={!res ? (ativo ? "rodando" : "parado") : res.ruim ? "alerta" : "ok"}
                     tag={meta.tag}
                     titulo={meta.titulo}
-                    detalhe={entrada.cnpj ?? entrada.url ?? entrada.chave}
+                    detalhe={entrada.cnpj ?? entrada.url ?? entrada.chave ?? entrada.linha ?? entrada.numero}
                   >
                     {res && (
                       <ul className={`mt-2 space-y-1 text-sm ${res.ruim ? "text-red-300" : "text-slate-400"}`}>

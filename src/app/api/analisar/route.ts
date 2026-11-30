@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { criarFerramentas, type Veredito } from "@/lib/tools";
 import demoGravada from "@/lib/demo-gravada.json";
@@ -9,8 +10,8 @@ const client = new Anthropic();
 const SYSTEM = `Você é a Sentinela, uma investigadora de golpes digitais brasileiros (WhatsApp, SMS, e-mail, Pix, boletos, falso parente, falso banco, falsa central, falsa vaga de emprego, falsa entrega, falso leilão, etc.).
 
 O usuário envia uma mensagem suspeita (texto e/ou print). Investigue como uma perita:
-1. Extraia todas as entidades verificáveis: CNPJs, links, chaves Pix, telefones, nomes de empresas.
-2. Use as ferramentas para checar CADA entidade: consultar_cnpj, analisar_link, verificar_chave_pix. Faça chamadas em paralelo quando possível.
+1. Extraia todas as entidades verificáveis: CNPJs, links, chaves Pix, linhas digitáveis de boleto, telefones e nomes de empresas.
+2. Use as ferramentas para checar CADA entidade: consultar_cnpj, analisar_link, verificar_chave_pix, verificar_boleto e verificar_telefone. Faça todas as chamadas em paralelo, numa única rodada, quando possível.
 3. Considere também a engenharia social: urgência, ameaça, prêmio, pedido de sigilo, troca de número, erros de português, pedido de código/senha.
 4. Finalize chamando emitir_veredito UMA vez. Baseie cada sinal em evidências concretas da investigação. Não invente fatos.
 
@@ -92,7 +93,8 @@ export async function POST(req: Request) {
   }
 
   // Exemplos prontos: reproduz uma investigação real gravada, sem custo de API.
-  const gravada = !imagem ? DEMO_GRAVADA[texto.trim()] : undefined;
+  const chaveDemo = imagem ? `img:${createHash("sha256").update(imagem.data).digest("hex")}` : texto.trim();
+  const gravada = DEMO_GRAVADA[chaveDemo];
   if (gravada) return replay(gravada);
 
   const espera = excedeuLimite(ip);

@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { criarFerramentas, type Veredito } from "@/lib/tools";
+import demoGravada from "@/lib/demo-gravada.json";
 
 export const maxDuration = 300;
 
@@ -10,11 +11,31 @@ const SYSTEM = `Você é a Sentinela, uma investigadora de golpes digitais brasi
 O usuário envia uma mensagem suspeita (texto e/ou print). Investigue como uma perita:
 1. Extraia todas as entidades verificáveis: CNPJs, links, chaves Pix, telefones, nomes de empresas.
 2. Use as ferramentas para checar CADA entidade: consultar_cnpj, analisar_link, verificar_chave_pix. Faça chamadas em paralelo quando possível.
-3. Quando útil, use web_search para procurar denúncias ou alertas oficiais sobre esse golpe ou essa empresa/domínio (no máximo 1 busca).
-4. Considere também a engenharia social: urgência, ameaça, prêmio, pedido de sigilo, troca de número, erros de português, pedido de código/senha.
-5. Finalize chamando emitir_veredito UMA vez. Baseie cada sinal em evidências concretas da investigação. Não invente fatos.
+3. Considere também a engenharia social: urgência, ameaça, prêmio, pedido de sigilo, troca de número, erros de português, pedido de código/senha.
+4. Finalize chamando emitir_veredito UMA vez. Baseie cada sinal em evidências concretas da investigação. Não invente fatos.
 
 Seja justa: mensagens legítimas devem ser classificadas como provavelmente_seguro. Escreva em português simples, para que avós entendam. Nunca abra os links suspeitos.`;
+
+/* ---------- Replay dos exemplos (investigações reais gravadas) ---------- */
+const DEMO_GRAVADA = demoGravada as Record<string, { t: number; ev: Record<string, unknown> }[]>;
+const SSE_HEADERS = { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive" };
+
+function replay(eventos: { t: number; ev: Record<string, unknown> }[]) {
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      let anterior = 0;
+      for (const { t, ev } of eventos) {
+        await new Promise((r) => setTimeout(r, Math.min(t - anterior, 3000)));
+        anterior = t;
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify(ev)}\n\n`));
+      }
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "done" })}\n\n`));
+      controller.close();
+    },
+  });
+  return new Response(stream, { headers: SSE_HEADERS });
+}
 
 /* ---------- Proteções de custo ---------- */
 const MAX_TEXTO = 3000; // caracteres
@@ -70,6 +91,10 @@ export async function POST(req: Request) {
     return Response.json({ erro: `Mensagem muito longa (máximo de ${MAX_TEXTO} caracteres).` }, { status: 413 });
   }
 
+  // Exemplos prontos: reproduz uma investigação real gravada, sem custo de API.
+  const gravada = !imagem ? DEMO_GRAVADA[texto.trim()] : undefined;
+  if (gravada) return replay(gravada);
+
   const espera = excedeuLimite(ip);
   if (espera) {
     return Response.json(
@@ -101,29 +126,20 @@ export async function POST(req: Request) {
 
       try {
         const runner = client.beta.messages.toolRunner({
-          model: "claude-opus-5-5",
-          max_tokens: 16000,
+          // Haiku 5.5: ~40x mais barato que o Opus, com uso de ferramentas e visão.
+          model: "claude-haiku-5-5",
+          max_tokens: 8000,
           output_config: { effort: "medium" },
-          betas: ["server-side-fallback-2026-07-01"],
-          fallbacks: "default",
           system: SYSTEM,
-          tools: [...tools, { type: "web_search_20260209", name: "web_search", max_uses: 1 }],
+          tools,
           messages: [{ role: "user", content }],
-          max_iterations: 8,
+          max_iterations: 6,
         });
 
         for await (const message of runner) {
           for (const block of message.content) {
             if (block.type === "tool_use" && block.name !== "emitir_veredito") {
               emit({ type: "step", tool: block.name, input: block.input });
-            } else if (block.type === "server_tool_use") {
-              emit({ type: "step", tool: "web_search", input: block.input });
-            } else if (block.type === "web_search_tool_result" && Array.isArray(block.content)) {
-              emit({
-                type: "tool_result",
-                tool: "web_search",
-                result: { fontes: block.content.slice(0, 4).map((r) => ({ titulo: r.title, url: r.url })) },
-              });
             }
           }
           if (message.stop_reason === "refusal") {
@@ -134,7 +150,15 @@ export async function POST(req: Request) {
         if (!veredito) emit({ type: "error", message: "Não foi possível concluir a análise. Tente novamente." });
       } catch (e) {
         console.error(e);
-        const msg = e instanceof Anthropic.APIError ? `Erro da API (${e.status})` : "Erro inesperado";
+        const semCredito =
+          e instanceof Anthropic.BadRequestError && /credit balance/i.test(e.message);
+        const msg = semCredito
+          ? "A demo ao vivo atingiu o limite de uso. Use os exemplos prontos acima para ver a Sentinela em ação."
+          : e instanceof Anthropic.RateLimitError
+            ? "Muita gente usando agora. Tente de novo em alguns segundos."
+            : e instanceof Anthropic.APIError
+              ? `Erro da API (${e.status})`
+              : "Erro inesperado";
         emit({ type: "error", message: msg });
       } finally {
         emit({ type: "done" });
@@ -144,6 +168,6 @@ export async function POST(req: Request) {
   });
 
   return new Response(stream, {
-    headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive" },
+    headers: SSE_HEADERS,
   });
 }

@@ -1,0 +1,271 @@
+{
+ "ITAU INFORMA: Detectamos uma compra de R$ 2.349,90 no seu cartão. Se não reconhece, regularize em até 30 minutos para evitar o bloqueio da conta: https://itau-seguranca-cliente.xyz/validar": [
+  {
+   "t": 2346,
+   "ev": {
+    "type": "step",
+    "tool": "analisar_link",
+    "input": {
+     "url": "https://itau-seguranca-cliente.xyz/validar"
+    }
+   }
+  },
+  {
+   "t": 4693,
+   "ev": {
+    "type": "tool_result",
+    "tool": "analisar_link",
+    "result": {
+     "url": "https://itau-seguranca-cliente.xyz/validar",
+     "host": "itau-seguranca-cliente.xyz",
+     "dominio": "itau-seguranca-cliente.xyz",
+     "marca_imitada": "itau",
+     "registro": {
+      "consultado": false,
+      "erro": "RDAP indisponível ou domínio inexistente (HTTP 404)"
+     },
+     "alertas": [
+      "Terminação .xyz é muito usada em golpes",
+      "Muitos hífens no domínio, padrão comum em sites falsos",
+      "Cita \"itau\" no endereço, mas o site oficial é itau.com.br"
+     ]
+    }
+   }
+  },
+  {
+   "t": 7039,
+   "ev": {
+    "type": "verdict",
+    "verdict": {
+     "risco": 96,
+     "classificacao": "golpe",
+     "tipo_golpe": "Falso banco (phishing de cartão)",
+     "resumo": "Esta mensagem é golpe. Ela finge ser do Itaú, diz que houve uma compra de R$ 2.349,90 e pressiona você a clicar em um link em 30 minutos, para não ter a conta bloqueada. O banco não faz isso, e o site é falso.",
+     "sinais": [
+      {
+       "sinal": "Link em domínio falso que imita o Itaú",
+       "evidencia": "O endereço é itau-seguranca-cliente.xyz. O site oficial do banco é itau.com.br. O domínio usa a terminação .xyz, muito comum em golpes, e tem vários hífens.",
+       "gravidade": "alta"
+      },
+      {
+       "sinal": "Registro do domínio não encontrado",
+       "evidencia": "A consulta de registro do domínio (RDAP) retornou erro 404: indisponível ou inexistente. Um site de banco real não teria esse problema.",
+       "gravidade": "alta"
+      },
+      {
+       "sinal": "Urgência e ameaça de bloqueio",
+       "evidencia": "A mensagem dá apenas 30 minutos para 'regularizar' e ameaça bloquear a conta. Isso é para fazer a pessoa agir sem pensar.",
+       "gravidade": "alta"
+      },
+      {
+       "sinal": "Isca de compra não reconhecida",
+       "evidencia": "A mensagem menciona uma compra de R$ 2.349,90 que você pode não ter feito. Isso causa medo e leva a pessoa a clicar sem verificar.",
+       "gravidade": "media"
+      }
+     ],
+     "o_que_fazer": [
+      "Não clique no link e não responda a mensagem.",
+      "Se estiver preocupado com seu cartão, ligue para o número que está no verso do cartão ou use o aplicativo oficial do Itaú. Não use contatos que vieram na mensagem.",
+      "Não informe senha, código de confirmação, número do cartão nem dados pessoais em nenhum site ou telefone que pedir isso.",
+      "Se você já clicou e digitou dados, ligue imediatamente para o Itaú, peça o bloqueio do cartão e troque sua senha do aplicativo.",
+      "Apague a mensagem. Se possível, denuncie o número no WhatsApp e encaminhe o texto para o 7726 (SMS) ou para a sua operadora."
+     ],
+     "mensagem_familia": "Atenção, pessoal! Chegou uma mensagem dizendo que é do Itaú, falando de uma compra de R$ 2.349,90 e pedindo para clicar num link em 30 minutos. É golpe. O site é falso (itau-seguranca-cliente.xyz) e o banco não faz isso. Não cliquem e não passem dados. Se tiverem dúvida, liguem para o número do verso do cartão. Passem para quem vocês gostam!"
+    }
+   }
+  }
+ ],
+ "Oi mãe, troquei de número, salva esse aqui. Tô com um problema, preciso pagar um boleto hoje e meu app do banco travou. Consegue fazer um Pix de R$ 1.800 pra essa chave? 11987654321 Depois te devolvo, não conta pro pai tá": [
+  {
+   "t": 2758,
+   "ev": {
+    "type": "step",
+    "tool": "verificar_chave_pix",
+    "input": {
+     "chave": "11987654321"
+    }
+   }
+  },
+  {
+   "t": 5515,
+   "ev": {
+    "type": "tool_result",
+    "tool": "verificar_chave_pix",
+    "result": {
+     "chave": "11987654321",
+     "tipo": "telefone (pessoa física, normalmente)",
+     "formato_valido": true,
+     "observacao": "Chave de pessoa física: empresas, bancos e órgãos públicos recebem por CNPJ."
+    }
+   }
+  },
+  {
+   "t": 8273,
+   "ev": {
+    "type": "verdict",
+    "verdict": {
+     "risco": 95,
+     "classificacao": "golpe",
+     "tipo_golpe": "Falso parente (golpe do \"troquei de número\")",
+     "resumo": "Essa mensagem parece um golpe de falso parente: alguém se passa pelo filho(a) com número novo e pede um Pix urgente de R$ 1.800. Não faça o pagamento e confirme por ligação com o número antigo da pessoa.",
+     "sinais": [
+      {
+       "sinal": "Pedido de Pix urgente para um número de celular novo",
+       "evidencia": "A mensagem pede R$ 1.800 para a chave 11987654321, que é um número de celular de pessoa física. Golpistas usam telefone para receber o dinheiro sem deixar rastro ligado a uma empresa.",
+       "gravidade": "alta"
+      },
+      {
+       "sinal": "Pedido de troca de número ('troquei de número, salva esse aqui')",
+       "evidencia": "Esse é o truque mais comum do golpe do falso parente: a pessoa finge ter trocado de celular para que você não consiga confirmar com o número antigo do seu filho.",
+       "gravidade": "alta"
+      },
+      {
+       "sinal": "Urgência e pressa ('preciso pagar hoje')",
+       "evidencia": "A mensagem diz que precisa pagar um boleto hoje, para pressionar e impedir que você pense ou confira.",
+       "gravidade": "alta"
+      },
+      {
+       "sinal": "Pedido de sigilo ('não conta pro pai')",
+       "evidencia": "Pedir para esconder do outro responsável é uma forma de impedir que a família confirme a história.",
+       "gravidade": "alta"
+      },
+      {
+       "sinal": "História do app do banco travado e promessa de devolver depois",
+       "evidencia": "Desculpa técnica e promessa de devolução são usadas para convencer a vítima a pagar. Um banco travado não impede que a pessoa use o app de outra forma, e a devolução prometida quase nunca acontece.",
+       "gravidade": "media"
+      }
+     ],
+     "o_que_fazer": [
+      "Não faça o Pix e não responda com dados, códigos ou senhas.",
+      "Ligue para o número ANTIGO do seu filho (o que você já tinha salvo) e confirme pela voz. Se ele não atender, tente outro familiar que fale com ele.",
+      "Se quiser, mande uma mensagem para o número antigo perguntando algo que só ele saberia (um apelido, uma data importante). Não use o número novo para confirmar.",
+      "Se ele não responder, não pague. Se for de fato uma emergência, a pessoa vai conseguir confirmar por outro canal.",
+      "Se você já pagou, procure seu banco imediatamente, peça o bloqueio ou a devolução do Pix (mecanismo especial de devolução) e registre um boletim de ocorrência.",
+      "Avise o restante da família e denuncie o número no WhatsApp (bloquear e denunciar)."
+     ],
+     "mensagem_familia": "Atenção, família! Recebemos uma mensagem de um número novo dizendo que é um parente que \"trocou de número\" e pedindo um Pix urgente de R$ 1.800, com pedido para não contar a ninguém. É golpe. Antes de pagar qualquer coisa, liguem para o número antigo da pessoa e confirmem pela voz. Passem essa dica para todos, principalmente para quem é mais velho na família. Cuidem uns dos outros."
+    }
+   }
+  }
+ ],
+ "CORREIOS: Sua encomenda BR4829301BR está retida por falta de pagamento da taxa alfandegária (R$ 47,80). Pague via Pix em até 24h ou ela será devolvida: bit.ly/correios-taxa-br": [
+  {
+   "t": 3133,
+   "ev": {
+    "type": "step",
+    "tool": "analisar_link",
+    "input": {
+     "url": "bit.ly/correios-taxa-br"
+    }
+   }
+  },
+  {
+   "t": 6265,
+   "ev": {
+    "type": "tool_result",
+    "tool": "analisar_link",
+    "result": {
+     "url": "bit.ly/correios-taxa-br",
+     "host": "bit.ly",
+     "dominio": "bit.ly",
+     "marca_imitada": null,
+     "registro": {
+      "consultado": true,
+      "criado_em": "2008-05-17",
+      "idade_dias": 6771
+     },
+     "alertas": [
+      "Link encurtado usa o nome \"correios\" para parecer oficial",
+      "Link encurtado esconde o destino real"
+     ]
+    }
+   }
+  },
+  {
+   "t": 9398,
+   "ev": {
+    "type": "verdict",
+    "verdict": {
+     "risco": 95,
+     "classificacao": "golpe",
+     "tipo_golpe": "Falso Correios (taxa de encomenda retida)",
+     "resumo": "Esta mensagem é um golpe. Ela finge ser dos Correios, diz que sua encomenda está presa por uma taxa e pede pagamento rápido por um link encurtado. Os Correios não cobram taxa assim, e você não deve clicar nem pagar.",
+     "sinais": [
+      {
+       "sinal": "Link encurtado com o nome 'correios' para parecer oficial",
+       "evidencia": "O link é bit.ly/correios-taxa-br. O domínio real é bit.ly, um encurtador que esconde o destino. A palavra 'correios' foi colocada só para enganar.",
+       "gravidade": "alta"
+      },
+      {
+       "sinal": "Pedido de pagamento por Pix com prazo curto",
+       "evidencia": "A mensagem pede pagamento de R$ 47,80 via Pix em até 24 horas, ou a encomenda 'será devolvida'. Essa pressão por prazo é típica de golpe.",
+       "gravidade": "alta"
+      },
+      {
+       "sinal": "Taxa cobrada por mensagem de celular",
+       "evidencia": "A mensagem cobra uma taxa alfandegária por um link. Taxas de importação são pagas em canais oficiais da Receita Federal ou dos Correios, não por Pix para um link recebido.",
+       "gravidade": "alta"
+      },
+      {
+       "sinal": "Ameaça de devolução para forçar uma ação rápida",
+       "evidencia": "A frase 'ou ela será devolvida' cria medo e pressa para que a pessoa pague sem pensar.",
+       "gravidade": "media"
+      }
+     ],
+     "o_que_fazer": [
+      "Não clique no link bit.ly/correios-taxa-br e não pague nada por Pix.",
+      "Se você espera uma encomenda, consulte o código de rastreio direto no site oficial dos Correios (correios.com.br) ou no aplicativo oficial, digitando o endereço você mesmo.",
+      "Se já pagou ou digitou dados no link, ligue para o seu banco agora, peça para bloquear o Pix e registre um boletim de ocorrência.",
+      "Apague a mensagem e, se quiser, denuncie o número no WhatsApp pelo próprio aplicativo (Denunciar contato).",
+      "Avise outras pessoas da família para não caírem nisso."
+     ],
+     "mensagem_familia": "Atenção, família! Chegou uma mensagem falsa dizendo ser dos Correios, com uma taxa de R$ 47,80 para liberar uma encomenda e um link encurtado para pagar por Pix. É golpe. Os Correios não cobram assim. Não cliquem no link e não paguem nada. Se esperarem alguma encomenda, consultem o rastreio direto no site oficial dos Correios. Passem para frente, por favor."
+    }
+   }
+  }
+ ],
+ "Nubank: Sua fatura de novembro fechou no valor de R$ 312,45, com vencimento em 08/12. Você pode pagar pelo app. Nunca pedimos sua senha ou códigos por mensagem.": [
+  {
+   "t": 7490,
+   "ev": {
+    "type": "verdict",
+    "verdict": {
+     "risco": 12,
+     "classificacao": "provavelmente_seguro",
+     "tipo_golpe": "Nenhum",
+     "resumo": "A mensagem não tem link, número de telefone, chave Pix nem pedido de senha ou código, e não cria pressa nem ameaça. Ainda assim, a forma mais segura de confirmar é olhar a fatura direto no aplicativo do Nubank.",
+     "sinais": [
+      {
+       "sinal": "Ausência de links, chaves Pix, CNPJs ou telefones para verificar",
+       "evidencia": "A mensagem só cita o nome Nubank, um valor (R$ 312,45) e uma data de vencimento (08/12). Não há nada que leve a um site falso ou a uma conta de terceiros.",
+       "gravidade": "baixa"
+      },
+      {
+       "sinal": "Não pede senha, código nem dados pessoais",
+       "evidencia": "O texto diz que o Nubank nunca pede senha ou códigos por mensagem e orienta a pagar pelo app, que é o caminho normal.",
+       "gravidade": "baixa"
+      },
+      {
+       "sinal": "Sem urgência ou ameaça",
+       "evidencia": "Não há pressão para pagar agora, nem ameaça de bloqueio ou prêmio. Apenas informa o vencimento.",
+       "gravidade": "baixa"
+      },
+      {
+       "sinal": "Não foi possível confirmar a origem pela mensagem",
+       "evidencia": "Um golpista poderia copiar esse modelo. Por isso, a confirmação deve ser feita pelo aplicativo oficial, e não pelo que está na mensagem.",
+       "gravidade": "baixa"
+      }
+     ],
+     "o_que_fazer": [
+      "Não clique em nenhum link que apareça nessa mensagem, se houver algum.",
+      "Abra o aplicativo oficial do Nubank que já está instalado no seu celular (não use atalhos de mensagens).",
+      "Confira na tela inicial do app se existe uma fatura de novembro com valor de R$ 312,45 e vencimento em 08/12.",
+      "Se a fatura estiver lá, pague somente pelo app. Se não estiver, ignore a mensagem.",
+      "Nunca informe senha, código de confirmação ou token a ninguém, mesmo que peçam em nome do Nubank."
+     ],
+     "mensagem_familia": "Recebi uma mensagem em nome do Nubank falando de uma fatura de R$ 312,45. Pelo que li, não tem link nem pedido de senha, então parece normal. Mesmo assim, quem quiser conferir deve abrir o app do Nubank direto, sem clicar em nada da mensagem, e nunca passar senha ou código para ninguém."
+    }
+   }
+  }
+ ]
+}

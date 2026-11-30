@@ -238,7 +238,7 @@ export default function Home() {
 
   const cor = veredito ? COR[veredito.classificacao] : null;
   const ativo = carregando && !erro;
-  const ferramentasTerminaram = passos.every((p) => p.result);
+  const ferramentasTerminaram = passos.length > 0 && passos.every((p) => p.result);
   const statusLeitura: Status = passos.length || veredito ? "ok" : ativo ? "rodando" : "parado";
   const statusFinal: Status = veredito ? "ok" : ativo && ferramentasTerminaram ? "rodando" : "parado";
 

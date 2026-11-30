@@ -1,52 +1,138 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Veredito } from "@/lib/tools";
 import { EXEMPLOS } from "@/lib/exemplos";
 
 type Passo = { id: number; tool: string; input?: unknown; result?: Record<string, unknown> };
 type Imagem = { media_type: "image/png" | "image/jpeg" | "image/webp" | "image/gif"; data: string; preview: string };
+type Status = "rodando" | "ok" | "alerta" | "parado";
 
-const NOMES: Record<string, { icone: string; titulo: string }> = {
-  consultar_cnpj: { icone: "CNPJ", titulo: "Consultando CNPJ na Receita Federal" },
-  analisar_link: { icone: "LINK", titulo: "Analisando link (sem abrir)" },
-  verificar_chave_pix: { icone: "PIX", titulo: "Verificando chave Pix" },
-  web_search: { icone: "WEB", titulo: "Buscando denúncias na web" },
+const NOMES: Record<string, { tag: string; titulo: string }> = {
+  consultar_cnpj: { tag: "CNPJ", titulo: "Consultando o CNPJ na Receita Federal" },
+  analisar_link: { tag: "LINK", titulo: "Analisando o link, sem abrir" },
+  verificar_chave_pix: { tag: "PIX", titulo: "Verificando a chave Pix" },
 };
 
-function descreverEntrada(tool: string, input: unknown) {
-  const i = (input ?? {}) as Record<string, string>;
-  return i.cnpj ?? i.url ?? i.chave ?? i.query ?? "";
+/* ---------- Ícones (SVG inline) ---------- */
+
+function Escudo({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M12 2.5 4 5.5v6.2c0 4.7 3.3 8.7 8 9.8 4.7-1.1 8-5.1 8-9.8V5.5l-8-3Z"
+        className="fill-emerald-400/15 stroke-emerald-400"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path d="m8.5 12 2.4 2.4 4.6-4.8" className="stroke-emerald-300" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
 }
 
-function resumoResultado(tool: string, r: Record<string, unknown>): { texto: string; ruim: boolean } {
+function IconeStatus({ status }: { status: Status }) {
+  if (status === "rodando")
+    return <span className="block h-4 w-4 animate-spin rounded-full border-2 border-emerald-400/25 border-t-emerald-400" />;
+  if (status === "parado") return <span className="block h-2.5 w-2.5 rounded-full bg-slate-600" />;
+  const ok = status === "ok";
+  return (
+    <svg viewBox="0 0 20 20" className={`h-5 w-5 ${ok ? "text-emerald-400" : "text-red-400"}`} aria-hidden="true">
+      <circle cx="10" cy="10" r="9" className="fill-current opacity-15" />
+      {ok ? (
+        <path d="m6 10.2 2.6 2.6L14 7.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      ) : (
+        <path d="M10 5.5v5.5M10 14.2v.3" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+      )}
+    </svg>
+  );
+}
+
+/* ---------- Resumo dos resultados das ferramentas ---------- */
+
+function resumoResultado(tool: string, r: Record<string, unknown>): { linhas: string[]; ruim: boolean } {
   if (tool === "consultar_cnpj") {
-    if (r.valido === false) return { texto: "CNPJ inválido: não pode existir", ruim: true };
-    if (r.encontrado === false) return { texto: "Não encontrado na Receita", ruim: true };
+    if (r.valido === false) return { linhas: ["CNPJ inválido: este número não pode existir."], ruim: true };
+    if (r.encontrado === false) return { linhas: ["CNPJ não encontrado na Receita Federal."], ruim: true };
     const ativa = String(r.situacao ?? "").toUpperCase() === "ATIVA";
-    return { texto: `${r.razao_social} · ${r.situacao} · desde ${r.abertura}`, ruim: !ativa };
+    return {
+      linhas: [`${r.razao_social}`, `Situação: ${r.situacao} · aberta em ${r.abertura} · ${r.municipio}`],
+      ruim: !ativa,
+    };
   }
   if (tool === "analisar_link") {
     const alertas = (r.alertas as string[]) ?? [];
-    return alertas.length
-      ? { texto: alertas.join(" · "), ruim: true }
-      : { texto: `${r.dominio}: nenhum alerta técnico`, ruim: false };
+    const reg = r.registro as { idade_dias?: number; criado_em?: string } | undefined;
+    if (alertas.length) return { linhas: alertas, ruim: true };
+    return {
+      linhas: [`${r.dominio}: nenhum alerta técnico${reg?.criado_em ? ` · registrado em ${reg.criado_em}` : ""}`],
+      ruim: false,
+    };
   }
   if (tool === "verificar_chave_pix") {
-    return { texto: `Chave do tipo ${r.tipo}${r.observacao ? `: ${r.observacao}` : ""}`, ruim: Boolean(r.observacao) };
+    const tipo = String(r.tipo ?? "").split(" (")[0];
+    return r.observacao
+      ? { linhas: [`Chave do tipo ${tipo}, que é de pessoa física. Empresas, bancos e órgãos públicos recebem por CNPJ.`], ruim: true }
+      : { linhas: [`Chave do tipo ${tipo}.`], ruim: false };
   }
-  if (tool === "web_search") {
-    const f = (r.fontes as { titulo: string }[]) ?? [];
-    return { texto: f.length ? f.map((x) => x.titulo).slice(0, 2).join(" · ") : "Sem resultados", ruim: false };
-  }
-  return { texto: "", ruim: false };
+  return { linhas: [], ruim: false };
 }
 
 const COR = {
-  golpe: { anel: "#ef4444", fundo: "from-red-500/15", rotulo: "GOLPE", texto: "text-red-400" },
-  suspeito: { anel: "#f59e0b", fundo: "from-amber-500/15", rotulo: "SUSPEITO", texto: "text-amber-400" },
-  provavelmente_seguro: { anel: "#22c55e", fundo: "from-emerald-500/15", rotulo: "PROVAVELMENTE SEGURO", texto: "text-emerald-400" },
+  golpe: { anel: "#f87171", fundo: "from-red-500/[0.12]", borda: "border-red-500/25", rotulo: "É GOLPE", texto: "text-red-400" },
+  suspeito: { anel: "#fbbf24", fundo: "from-amber-500/[0.12]", borda: "border-amber-500/25", rotulo: "SUSPEITO", texto: "text-amber-400" },
+  provavelmente_seguro: {
+    anel: "#34d399",
+    fundo: "from-emerald-500/[0.12]",
+    borda: "border-emerald-500/25",
+    rotulo: "PROVAVELMENTE SEGURO",
+    texto: "text-emerald-400",
+  },
 };
+
+/* ---------- Medidor de risco animado ---------- */
+
+function Medidor({ valor, cor }: { valor: number; cor: string }) {
+  const [atual, setAtual] = useState(0);
+  useEffect(() => {
+    let frame = 0;
+    const inicio = performance.now();
+    const passo = (t: number) => {
+      const p = Math.min((t - inicio) / 900, 1);
+      setAtual(Math.round(valor * (1 - Math.pow(1 - p, 3))));
+      if (p < 1) frame = requestAnimationFrame(passo);
+    };
+    frame = requestAnimationFrame(passo);
+    return () => cancelAnimationFrame(frame);
+  }, [valor]);
+  const r = 42;
+  const c = 2 * Math.PI * r;
+  return (
+    <div className="relative h-28 w-28 shrink-0">
+      <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
+        <circle cx="50" cy="50" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="8" />
+        <circle
+          cx="50"
+          cy="50"
+          r={r}
+          fill="none"
+          stroke={cor}
+          strokeWidth="8"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - atual / 100)}
+        />
+      </svg>
+      <div className="absolute inset-0 grid place-items-center text-center">
+        <div>
+          <div className="text-3xl font-bold tabular-nums">{atual}</div>
+          <div className="text-[10px] uppercase tracking-widest text-slate-500">risco</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Página ---------- */
 
 export default function Home() {
   const [texto, setTexto] = useState("");
@@ -55,8 +141,20 @@ export default function Home() {
   const [veredito, setVeredito] = useState<Veredito | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
+  const [iniciou, setIniciou] = useState(false);
   const [copiado, setCopiado] = useState(false);
+  const [letraGrande, setLetraGrande] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const investigacaoRef = useRef<HTMLElement>(null);
+  const vereditoRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    document.documentElement.style.fontSize = letraGrande ? "19px" : "";
+  }, [letraGrande]);
+
+  useEffect(() => {
+    if (veredito) vereditoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [veredito]);
 
   const lerArquivo = useCallback((file: File) => {
     if (!file.type.startsWith("image/")) return;
@@ -73,11 +171,23 @@ export default function Home() {
     reader.readAsDataURL(file);
   }, []);
 
-  async function analisar() {
-    setCarregando(true);
+  function limpar() {
+    setTexto("");
+    setImagem(null);
     setPassos([]);
     setVeredito(null);
     setErro(null);
+    setIniciou(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function analisar() {
+    setCarregando(true);
+    setIniciou(true);
+    setPassos([]);
+    setVeredito(null);
+    setErro(null);
+    setTimeout(() => investigacaoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
     let seq = 0;
     try {
       const res = await fetch("/api/analisar", {
@@ -127,231 +237,369 @@ export default function Home() {
   }
 
   const cor = veredito ? COR[veredito.classificacao] : null;
+  const ativo = carregando && !erro;
+  const ferramentasTerminaram = passos.every((p) => p.result);
+  const statusLeitura: Status = passos.length || veredito ? "ok" : ativo ? "rodando" : "parado";
+  const statusFinal: Status = veredito ? "ok" : ativo && ferramentasTerminaram ? "rodando" : "parado";
 
   return (
-    <main
-      className="mx-auto w-full max-w-3xl px-5 py-10 sm:py-16"
+    <div
+      className="relative flex-1"
       onPaste={(e) => {
         const f = Array.from(e.clipboardData.files).find((x) => x.type.startsWith("image/"));
         if (f) lerArquivo(f);
       }}
     >
-      <header className="mb-10 text-center">
-        <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Agente de IA anti-golpe
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.14),transparent_65%)]"
+      />
+
+      <nav className="relative mx-auto flex w-full max-w-3xl items-center justify-between px-5 pt-5">
+        <div className="flex items-center gap-2 font-semibold tracking-tight">
+          <Escudo className="h-6 w-6" /> Sentinela
         </div>
-        <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-          Sentinela<span className="text-emerald-400">.</span>
-        </h1>
-        <p className="mx-auto mt-3 max-w-xl text-balance text-slate-400">
-          Recebeu uma mensagem estranha? Cole aqui ou envie o print. A Sentinela investiga CNPJ, links, chave Pix e
-          denúncias <strong className="text-slate-200">em tempo real</strong> e te diz se é golpe.
-        </p>
-      </header>
+        <button
+          onClick={() => setLetraGrande((v) => !v)}
+          aria-pressed={letraGrande}
+          className={`rounded-full border px-3 py-1.5 text-xs transition ${
+            letraGrande ? "border-emerald-400/50 bg-emerald-400/10 text-emerald-300" : "border-white/10 text-slate-300 hover:bg-white/5"
+          }`}
+        >
+          <span className="font-semibold">A</span>
+          <span className="text-[15px] font-semibold">A</span> Letra grande
+        </button>
+      </nav>
 
-      <section
-        className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 shadow-2xl shadow-black/40"
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault();
-          const f = e.dataTransfer.files[0];
-          if (f) lerArquivo(f);
-        }}
-      >
-        <textarea
-          value={texto}
-          onChange={(e) => setTexto(e.target.value)}
-          placeholder="Cole aqui a mensagem suspeita (WhatsApp, SMS, e-mail)…  ou arraste/cole um print"
-          rows={5}
-          maxLength={3000}
-          className="w-full resize-none bg-transparent text-[15px] leading-relaxed placeholder:text-slate-500 focus:outline-none"
-        />
-        {imagem && (
-          <div className="relative mb-3 inline-block">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={imagem.preview} alt="Print enviado" className="max-h-40 rounded-lg border border-white/10" />
-            <button
-              onClick={() => setImagem(null)}
-              className="absolute -right-2 -top-2 h-6 w-6 rounded-full bg-slate-800 text-xs hover:bg-slate-700"
-              aria-label="Remover imagem"
-            >
-              ×
-            </button>
-          </div>
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
-          <div className="flex items-center gap-2">
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e) => e.target.files?.[0] && lerArquivo(e.target.files[0])}
-            />
-            <button
-              onClick={() => fileRef.current?.click()}
-              className="rounded-lg border border-white/10 px-3 py-2 text-sm text-slate-300 hover:bg-white/5"
-            >
-              Enviar print
-            </button>
-          </div>
-          <button
-            onClick={analisar}
-            disabled={carregando || (!texto.trim() && !imagem)}
-            className="rounded-lg bg-emerald-500 px-5 py-2 text-sm font-semibold text-black transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {carregando ? "Investigando…" : "É golpe? Investigar"}
-          </button>
-        </div>
-      </section>
+      <main className="relative mx-auto w-full max-w-3xl px-5 pb-16 pt-10 sm:pt-14">
+        <header className="mb-8 text-center">
+          <Escudo className="mx-auto mb-5 h-14 w-14" />
+          <h1 className="text-balance text-4xl font-semibold tracking-tight sm:text-5xl">
+            Recebeu uma mensagem estranha?
+            <br />
+            <span className="text-emerald-400">A Sentinela investiga.</span>
+          </h1>
+          <p className="mx-auto mt-4 max-w-xl text-balance text-slate-400">
+            Cole a mensagem ou envie o print. Um agente de IA confere o CNPJ, o link e a chave Pix em fontes oficiais e te
+            diz, com provas, se é golpe.
+          </p>
+        </header>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-        Testar com:
-        {EXEMPLOS.map((ex) => (
-          <button
-            key={ex.rotulo}
-            onClick={() => {
-              setTexto(ex.texto);
-              setImagem(null);
-            }}
-            className="rounded-full border border-white/10 px-2.5 py-1 text-slate-300 hover:bg-white/5"
-          >
-            {ex.rotulo}
-          </button>
-        ))}
-      </div>
-
-      {(carregando || passos.length > 0) && (
-        <section className="mt-10">
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-slate-500">Investigação</h2>
-          {carregando && (
-            <div className="mb-3 h-0.5 w-full overflow-hidden rounded bg-white/5">
-              <div className="scanbar h-full w-1/4 bg-emerald-400/70" />
-            </div>
-          )}
-          <ol className="space-y-2">
-            {carregando && passos.length === 0 && (
-              <li className="fade-up rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3 text-sm text-slate-400">
-                Lendo a mensagem e extraindo o que dá para verificar…
-              </li>
-            )}
-            {passos.map((p) => {
-              const meta = NOMES[p.tool] ?? { icone: "TOOL", titulo: p.tool };
-              const res = p.result ? resumoResultado(p.tool, p.result) : null;
-              return (
-                <li key={p.id} className="fade-up rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3">
-                  <div className="flex items-center justify-between gap-3 text-sm">
-                    <span>
-                      <span className="mr-2 rounded border border-white/15 px-1.5 py-0.5 font-mono text-[10px] tracking-wider text-slate-400">{meta.icone}</span><span className="text-slate-300">{meta.titulo}</span>
-                    </span>
-                    {!p.result ? (
-                      <span className="text-xs text-slate-500">verificando…</span>
-                    ) : (
-                      <span className={`text-xs ${res?.ruim ? "text-red-400" : "text-emerald-400"}`}>
-                        {res?.ruim ? "alerta" : "ok"}
-                      </span>
-                    )}
-                  </div>
-                  {p.input != null && (
-                    <div className="mt-1 truncate font-mono text-xs text-slate-500">{descreverEntrada(p.tool, p.input)}</div>
-                  )}
-                  {res && <div className={`mt-1 text-sm ${res.ruim ? "text-red-300" : "text-slate-400"}`}>{res.texto}</div>}
-                </li>
-              );
-            })}
-          </ol>
-        </section>
-      )}
-
-      {erro && (
-        <div className="mt-6 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{erro}</div>
-      )}
-
-      {veredito && cor && (
-        <section className={`fade-up mt-10 rounded-2xl border border-white/10 bg-gradient-to-b ${cor.fundo} to-transparent p-6`}>
-          <div className="flex items-center gap-5">
-            <div
-              className="grid h-24 w-24 shrink-0 place-items-center rounded-full"
-              style={{ background: `conic-gradient(${cor.anel} ${veredito.risco * 3.6}deg, rgba(255,255,255,0.08) 0)` }}
-            >
-              <div className="grid h-[84px] w-[84px] place-items-center rounded-full bg-[#0b0f14]">
-                <div className="text-center">
-                  <div className="text-2xl font-bold tabular-nums">{veredito.risco}</div>
-                  <div className="text-[10px] uppercase tracking-wider text-slate-500">risco</div>
-                </div>
-              </div>
-            </div>
-            <div>
-              <div className={`text-sm font-bold tracking-widest ${cor.texto}`}>{cor.rotulo}</div>
-              <div className="text-xl font-semibold">{veredito.tipo_golpe}</div>
-              <p className="mt-1 text-slate-300">{veredito.resumo}</p>
-            </div>
-          </div>
-
-          {veredito.sinais.length > 0 && (
-            <div className="mt-6">
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-500">O que encontramos</h3>
-              <ul className="space-y-2">
-                {veredito.sinais.map((s, i) => (
-                  <li key={i} className="rounded-xl border border-white/10 bg-black/20 px-4 py-3">
-                    <div className="flex items-start gap-2">
-                      <span
-                        className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
-                          s.gravidade === "alta" ? "bg-red-500" : s.gravidade === "media" ? "bg-amber-400" : "bg-slate-400"
-                        }`}
-                      />
-                      <div>
-                        <div className="font-medium">{s.sinal}</div>
-                        <div className="text-sm text-slate-400">{s.evidencia}</div>
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <div className="mt-6">
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-500">O que fazer agora</h3>
-            <ol className="list-inside list-decimal space-y-1 text-slate-200">
-              {veredito.o_que_fazer.map((p, i) => (
-                <li key={i}>{p}</li>
-              ))}
-            </ol>
-          </div>
-
-          <div className="mt-6 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4">
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-widest text-emerald-300">
-              Avise sua família
-            </h3>
-            <p className="whitespace-pre-line text-slate-200">{veredito.mensagem_familia}</p>
-            <div className="mt-3 flex gap-2">
-              <a
-                href={`https://wa.me/?text=${encodeURIComponent(veredito.mensagem_familia)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-lg bg-[#25D366] px-4 py-2 text-sm font-semibold text-black hover:brightness-110"
-              >
-                Enviar no WhatsApp
-              </a>
+        <section
+          className="rounded-2xl border border-white/10 bg-white/[0.035] p-4 shadow-2xl shadow-black/40 backdrop-blur focus-within:border-emerald-400/40"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            const f = e.dataTransfer.files[0];
+            if (f) lerArquivo(f);
+          }}
+        >
+          <label htmlFor="mensagem" className="sr-only">
+            Mensagem suspeita
+          </label>
+          <textarea
+            id="mensagem"
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            placeholder="Cole aqui a mensagem suspeita do WhatsApp, SMS ou e-mail. Você também pode arrastar ou colar um print."
+            rows={5}
+            maxLength={3000}
+            className="w-full resize-none bg-transparent text-[15px] leading-relaxed placeholder:text-slate-500 focus:outline-none"
+          />
+          {imagem && (
+            <div className="relative mb-3 inline-block">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={imagem.preview} alt="Print enviado" className="max-h-40 rounded-lg border border-white/10" />
               <button
-                onClick={() => {
-                  navigator.clipboard.writeText(veredito.mensagem_familia);
-                  setCopiado(true);
-                  setTimeout(() => setCopiado(false), 1500);
-                }}
-                className="rounded-lg border border-white/10 px-4 py-2 text-sm hover:bg-white/5"
+                onClick={() => setImagem(null)}
+                className="absolute -right-2 -top-2 grid h-6 w-6 place-items-center rounded-full bg-slate-800 text-sm leading-none hover:bg-slate-700"
+                aria-label="Remover imagem"
               >
-                {copiado ? "Copiado!" : "Copiar"}
+                ×
               </button>
             </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
+            <div className="flex items-center gap-3">
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                className="hidden"
+                onChange={(e) => e.target.files?.[0] && lerArquivo(e.target.files[0])}
+              />
+              <button
+                onClick={() => fileRef.current?.click()}
+                className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm text-slate-300 hover:bg-white/5"
+              >
+                <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                  <rect x="2.5" y="4" width="15" height="12" rx="2" />
+                  <circle cx="7.5" cy="8.5" r="1.5" />
+                  <path d="m3 14 4.5-4 3.5 3 2.5-2 3.5 3" strokeLinejoin="round" />
+                </svg>
+                Enviar print
+              </button>
+              <span className="hidden text-xs text-slate-600 sm:inline">{texto.length}/3000</span>
+            </div>
+            <button
+              onClick={analisar}
+              disabled={carregando || (!texto.trim() && !imagem)}
+              className="rounded-lg bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-black shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
+            >
+              {carregando ? "Investigando…" : "É golpe? Investigar"}
+            </button>
           </div>
         </section>
-      )}
 
-      <footer className="mt-16 text-center text-xs text-slate-600">
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+          <span>Experimente um exemplo:</span>
+          {EXEMPLOS.map((ex) => (
+            <button
+              key={ex.rotulo}
+              onClick={() => {
+                setTexto(ex.texto);
+                setImagem(null);
+              }}
+              className="rounded-full border border-white/10 bg-white/[0.02] px-3 py-1 text-slate-300 transition hover:border-emerald-400/40 hover:text-emerald-200"
+            >
+              {ex.rotulo}
+            </button>
+          ))}
+        </div>
+
+        {!iniciou && (
+          <>
+            <section className="mt-16">
+              <h2 className="mb-5 text-center text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
+                Como a Sentinela investiga
+              </h2>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {[
+                  {
+                    tag: "CNPJ",
+                    titulo: "A empresa existe?",
+                    texto: "Consulta a Receita Federal para saber se o CNPJ é válido, se está ativo e se o nome bate.",
+                  },
+                  {
+                    tag: "LINK",
+                    titulo: "O site é falso?",
+                    texto: "Detecta imitação de bancos e órgãos e vê há quantos dias o domínio existe, sem abrir o link.",
+                  },
+                  {
+                    tag: "PIX",
+                    titulo: "Para quem vai o dinheiro?",
+                    texto: "Identifica se a chave Pix é de pessoa física, quando a mensagem diz ser de uma empresa.",
+                  },
+                ].map((c) => (
+                  <div key={c.tag} className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
+                    <span className="rounded border border-emerald-400/30 px-1.5 py-0.5 font-mono text-[10px] tracking-wider text-emerald-300">
+                      {c.tag}
+                    </span>
+                    <h3 className="mt-3 font-medium">{c.titulo}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-slate-400">{c.texto}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-4 text-center text-sm text-slate-400">
+                Depois, a IA analisa a <strong className="font-medium text-slate-200">engenharia social</strong> (urgência,
+                ameaça, pedido de sigilo, troca de número) e entrega o veredito com as provas.
+              </p>
+            </section>
+
+            <section className="mt-12 grid gap-3 text-sm sm:grid-cols-3">
+              {[
+                ["Nunca abre os links", "A análise usa só o endereço e o registro público do domínio."],
+                ["Não guarda nada", "Sua mensagem é analisada e descartada. Nenhum dado fica salvo."],
+                ["Fontes oficiais", "Receita Federal (via BrasilAPI) e Registro.br."],
+              ].map(([t, d]) => (
+                <div key={t} className="flex gap-3 rounded-xl px-1">
+                  <Escudo className="mt-0.5 h-5 w-5 shrink-0" />
+                  <div>
+                    <div className="font-medium text-slate-200">{t}</div>
+                    <div className="text-slate-500">{d}</div>
+                  </div>
+                </div>
+              ))}
+            </section>
+          </>
+        )}
+
+        {iniciou && (
+          <section ref={investigacaoRef} className="mt-12 scroll-mt-6">
+            <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Investigação</h2>
+            <ol className="relative space-y-3 before:absolute before:bottom-4 before:left-[9px] before:top-4 before:w-px before:bg-white/10">
+              <Etapa status={statusLeitura} titulo="Lendo a mensagem e separando o que dá para verificar" />
+              {passos.map((p) => {
+                const meta = NOMES[p.tool] ?? { tag: "TOOL", titulo: p.tool };
+                const res = p.result ? resumoResultado(p.tool, p.result) : null;
+                const entrada = (p.input ?? {}) as Record<string, string>;
+                return (
+                  <Etapa
+                    key={p.id}
+                    status={!res ? (ativo ? "rodando" : "parado") : res.ruim ? "alerta" : "ok"}
+                    tag={meta.tag}
+                    titulo={meta.titulo}
+                    detalhe={entrada.cnpj ?? entrada.url ?? entrada.chave}
+                  >
+                    {res && (
+                      <ul className={`mt-2 space-y-1 text-sm ${res.ruim ? "text-red-300" : "text-slate-400"}`}>
+                        {res.linhas.map((l) => (
+                          <li key={l}>{l}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </Etapa>
+                );
+              })}
+              {(statusFinal !== "parado" || veredito) && (
+                <Etapa status={statusFinal} titulo="Analisando sinais de engenharia social e montando o veredito" />
+              )}
+            </ol>
+          </section>
+        )}
+
+        {erro && (
+          <div role="alert" className="mt-6 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+            {erro}
+          </div>
+        )}
+
+        {veredito && cor && (
+          <section
+            ref={vereditoRef}
+            className={`fade-up mt-8 scroll-mt-6 rounded-2xl border ${cor.borda} bg-gradient-to-b ${cor.fundo} to-transparent p-5 sm:p-6`}
+          >
+            <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:items-center sm:text-left">
+              <Medidor valor={veredito.risco} cor={cor.anel} />
+              <div>
+                <div className={`text-sm font-bold tracking-[0.2em] ${cor.texto}`}>{cor.rotulo}</div>
+                <div className="mt-1 text-xl font-semibold sm:text-2xl">{veredito.tipo_golpe}</div>
+                <p className="mt-2 leading-relaxed text-slate-300">{veredito.resumo}</p>
+              </div>
+            </div>
+
+            {veredito.sinais.length > 0 && (
+              <div className="mt-7">
+                <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">O que encontramos</h3>
+                <ul className="grid gap-2">
+                  {veredito.sinais.map((s, i) => (
+                    <li key={i} className="flex gap-3 rounded-xl border border-white/10 bg-black/25 px-4 py-3">
+                      <span
+                        className={`mt-0.5 h-fit shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                          s.gravidade === "alta"
+                            ? "bg-red-500/15 text-red-300"
+                            : s.gravidade === "media"
+                              ? "bg-amber-500/15 text-amber-300"
+                              : "bg-slate-500/15 text-slate-300"
+                        }`}
+                      >
+                        {s.gravidade === "media" ? "média" : s.gravidade}
+                      </span>
+                      <div>
+                        <div className="font-medium">{s.sinal}</div>
+                        <div className="mt-0.5 text-sm leading-relaxed text-slate-400">{s.evidencia}</div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="mt-7">
+              <h3 className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">O que fazer agora</h3>
+              <ol className="space-y-2.5">
+                {veredito.o_que_fazer.map((p, i) => (
+                  <li key={i} className="flex gap-3">
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white/10 text-xs font-semibold tabular-nums">
+                      {i + 1}
+                    </span>
+                    <span className="leading-relaxed text-slate-200">{p}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            <div className="mt-7 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] p-4 sm:p-5">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-300">Avise sua família</h3>
+              <p className="mt-1 text-sm text-slate-400">O alerta precisa chegar antes do golpe.</p>
+              <blockquote className="mt-3 whitespace-pre-line rounded-lg bg-black/25 p-3 leading-relaxed text-slate-200">
+                {veredito.mensagem_familia}
+              </blockquote>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(veredito.mensagem_familia)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg bg-[#25D366] px-4 py-2 text-sm font-semibold text-black hover:brightness-110"
+                >
+                  Enviar no WhatsApp
+                </a>
+                <button
+                  onClick={() => {
+                    navigator.clipboard.writeText(veredito.mensagem_familia);
+                    setCopiado(true);
+                    setTimeout(() => setCopiado(false), 1500);
+                  }}
+                  className="rounded-lg border border-white/10 px-4 py-2 text-sm hover:bg-white/5"
+                >
+                  {copiado ? "Copiado" : "Copiar"}
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-6 text-center">
+              <button onClick={limpar} className="text-sm text-slate-400 underline-offset-4 hover:text-slate-200 hover:underline">
+                Analisar outra mensagem
+              </button>
+            </div>
+          </section>
+        )}
+      </main>
+
+      <footer className="relative border-t border-white/5 px-5 py-6 text-center text-xs leading-relaxed text-slate-600">
         A Sentinela nunca abre os links que você envia. Na dúvida, não clique, não pague e ligue para o número oficial.
+        <br />
+        Hack Brasil 2026 · Trilha Cibersegurança ·{" "}
+        <a href="https://github.com/gustavokatsuo/sentinela" className="underline-offset-2 hover:text-slate-400 hover:underline">
+          código aberto
+        </a>
       </footer>
-    </main>
+    </div>
+  );
+}
+
+function Etapa({
+  status,
+  titulo,
+  tag,
+  detalhe,
+  children,
+}: {
+  status: Status;
+  titulo: string;
+  tag?: string;
+  detalhe?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <li className="fade-up relative flex gap-3">
+      <div className="relative z-10 mt-3.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#0b0f14]">
+        <IconeStatus status={status} />
+      </div>
+      <div
+        className={`flex-1 rounded-xl border px-4 py-3 ${
+          status === "alerta" ? "border-red-500/25 bg-red-500/[0.05]" : "border-white/10 bg-white/[0.02]"
+        }`}
+      >
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {tag && (
+            <span className="rounded border border-white/15 px-1.5 py-0.5 font-mono text-[10px] tracking-wider text-slate-400">{tag}</span>
+          )}
+          <span className={status === "parado" ? "text-slate-500" : "text-slate-200"}>{titulo}</span>
+        </div>
+        {detalhe && <div className="mt-1 truncate font-mono text-xs text-slate-500">{detalhe}</div>}
+        {children}
+      </div>
+    </li>
   );
 }

@@ -6,9 +6,9 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Sentinela — o agente que investiga golpes por você",
+  title: "Sentinela: o agente que investiga golpes por você",
   description:
-    "Cole a mensagem suspeita ou envie o print. A Sentinela investiga CNPJ, links, chave Pix e denúncias em tempo real e diz se é golpe.",
+    "Cole a mensagem suspeita ou envie o print. A Sentinela confere CNPJ, link e chave Pix em fontes oficiais e diz, com provas, se é golpe.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

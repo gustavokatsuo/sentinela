@@ -2,45 +2,28 @@ import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { analisarLinhaDigitavel } from "./boleto";
 import { analisarTelefone } from "./telefone";
+import { cnpjValido, cpfValido, onlyDigits } from "./documentos";
+
+export { cnpjValido, cpfValido };
 
 export type Emit = (event: Record<string, unknown>) => void;
 
-const onlyDigits = (s: string) => s.replace(/\D/g, "");
+class HttpError extends Error {
+  constructor(public status: number) {
+    super(`HTTP ${status}`);
+  }
+}
 
 async function fetchJson(url: string, timeoutMs = 6000) {
   const res = await fetch(url, {
     signal: AbortSignal.timeout(timeoutMs),
     headers: { Accept: "application/json", "User-Agent": "sentinela-hackbrasil" },
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) throw new HttpError(res.status);
   return res.json();
 }
 
-/* ---------- Validação de documentos ---------- */
-
-export function cpfValido(raw: string) {
-  const c = onlyDigits(raw);
-  if (c.length !== 11 || /^(\d)\1+$/.test(c)) return false;
-  const dv = (len: number) => {
-    let s = 0;
-    for (let i = 0; i < len; i++) s += Number(c[i]) * (len + 1 - i);
-    const r = (s * 10) % 11;
-    return r === 10 ? 0 : r;
-  };
-  return dv(9) === Number(c[9]) && dv(10) === Number(c[10]);
-}
-
-export function cnpjValido(raw: string) {
-  const c = onlyDigits(raw);
-  if (c.length !== 14 || /^(\d)\1+$/.test(c)) return false;
-  const calc = (len: number) => {
-    const w = len === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-    const s = w.reduce((acc, wi, i) => acc + wi * Number(c[i]), 0);
-    const r = s % 11;
-    return r < 2 ? 0 : 11 - r;
-  };
-  return calc(12) === Number(c[12]) && calc(13) === Number(c[13]);
-}
+const naoExiste = (e: unknown) => e instanceof HttpError && e.status === 404;
 
 /* ---------- Domínios oficiais de marcas muito imitadas ---------- */
 
@@ -95,7 +78,9 @@ async function idadeDominio(dominio: string) {
     const dias = Math.floor((Date.now() - criado.getTime()) / 86_400_000);
     return { consultado: true, criado_em: criado.toISOString().slice(0, 10), idade_dias: dias };
   } catch (e) {
-    return { consultado: false, erro: `RDAP indisponível ou domínio inexistente (${(e as Error).message})` };
+    return naoExiste(e)
+      ? { consultado: true, registrado: false, observacao: "Domínio não está registrado (pode ter sido derrubado ou nunca existiu)." }
+      : { consultado: false, observacao: "Consulta de registro indisponível agora. Isso não indica nada sobre o site." };
   }
 }
 
@@ -128,10 +113,18 @@ export function criarFerramentas(emit: Emit, onVeredito: (v: Veredito) => void) 
             capital_social: d.capital_social,
           };
         } catch (e) {
-          out = { cnpj, valido: true, encontrado: false, observacao: `Não encontrado na Receita (${(e as Error).message}).` };
+          out = naoExiste(e)
+            ? { cnpj, valido: true, encontrado: false, observacao: "CNPJ não encontrado na base da Receita Federal." }
+            : {
+                cnpj,
+                valido: true,
+                consultado: false,
+                observacao:
+                  "A consulta à Receita está indisponível agora. Não conclua nada sobre a empresa por isso: o número tem formato válido.",
+              };
         }
       }
-      emit({ type: "tool_result", tool: "consultar_cnpj", result: out });
+      emit({ type: "tool_result", tool: "consultar_cnpj", input: { cnpj }, result: out });
       return JSON.stringify(out);
     },
   });
@@ -147,7 +140,7 @@ export function criarFerramentas(emit: Emit, onVeredito: (v: Veredito) => void) 
         u = new URL(/^https?:\/\//i.test(url) ? url : `http://${url}`);
       } catch {
         const out = { url, erro: "Link malformado" };
-        emit({ type: "tool_result", tool: "analisar_link", result: out });
+        emit({ type: "tool_result", tool: "analisar_link", input: { url }, result: out });
         return JSON.stringify(out);
       }
       const host = u.hostname.toLowerCase();
@@ -186,7 +179,7 @@ export function criarFerramentas(emit: Emit, onVeredito: (v: Veredito) => void) 
       }
 
       const out = { url, host, dominio, marca_imitada: marcaImitada, registro: idade, alertas };
-      emit({ type: "tool_result", tool: "analisar_link", result: out });
+      emit({ type: "tool_result", tool: "analisar_link", input: { url }, result: out });
       return JSON.stringify(out);
     },
   });
@@ -228,7 +221,7 @@ export function criarFerramentas(emit: Emit, onVeredito: (v: Veredito) => void) 
               ? "E-mail de provedor gratuito: empresas de verdade recebem por CNPJ ou e-mail do próprio domínio."
               : undefined,
       };
-      emit({ type: "tool_result", tool: "verificar_chave_pix", result: out });
+      emit({ type: "tool_result", tool: "verificar_chave_pix", input: { chave }, result: out });
       return JSON.stringify(out);
     },
   });
@@ -257,7 +250,7 @@ export function criarFerramentas(emit: Emit, onVeredito: (v: Veredito) => void) 
         };
       }
       delete out.codigo_barras;
-      emit({ type: "tool_result", tool: "verificar_boleto", result: out });
+      emit({ type: "tool_result", tool: "verificar_boleto", input: { linha }, result: out });
       return JSON.stringify(out);
     },
   });
@@ -269,7 +262,7 @@ export function criarFerramentas(emit: Emit, onVeredito: (v: Veredito) => void) 
     inputSchema: z.object({ numero: z.string() }),
     run: async ({ numero }) => {
       const out = analisarTelefone(numero);
-      emit({ type: "tool_result", tool: "verificar_telefone", result: out });
+      emit({ type: "tool_result", tool: "verificar_telefone", input: { numero }, result: out });
       return JSON.stringify(out);
     },
   });

@@ -60,6 +60,8 @@ function resumoResultado(tool: string, r: Record<string, unknown>): { linhas: st
   if (tool === "consultar_cnpj") {
     if (r.valido === false) return { linhas: ["CNPJ inválido: este número não pode existir."], ruim: true };
     if (r.encontrado === false) return { linhas: ["CNPJ não encontrado na Receita Federal."], ruim: true };
+    if (r.consultado === false)
+      return { linhas: ["Consulta à Receita indisponível agora. O CNPJ tem formato válido."], ruim: false };
     const ativa = String(r.situacao ?? "").toUpperCase() === "ATIVA";
     return {
       linhas: [`${r.razao_social}`, `Situação: ${r.situacao} · aberta em ${r.abertura} · ${r.municipio}`],
@@ -234,7 +236,10 @@ export default function Home() {
             setPassos((ps) => [...ps, { id, tool: ev.tool, input: ev.input }]);
           } else if (ev.type === "tool_result") {
             setPassos((ps) => {
-              const idx = ps.findIndex((x) => x.tool === ev.tool && !x.result);
+              // Casa pelo dado verificado: com chamadas em paralelo, os resultados chegam fora de ordem.
+              const mesmaEntrada = (x: Passo) => ev.input && JSON.stringify(x.input) === JSON.stringify(ev.input);
+              let idx = ps.findIndex((x) => x.tool === ev.tool && !x.result && mesmaEntrada(x));
+              if (idx === -1) idx = ps.findIndex((x) => x.tool === ev.tool && !x.result);
               if (idx === -1) return [...ps, { id: ++seq, tool: ev.tool, result: ev.result }];
               const novo = [...ps];
               novo[idx] = { ...novo[idx], result: ev.result };
@@ -510,6 +515,14 @@ export default function Home() {
           </section>
         )}
 
+        <div role="status" aria-live="polite" className="sr-only">
+          {veredito && cor
+            ? `Resultado: ${cor.rotulo}. ${veredito.tipo_golpe}. Risco ${veredito.risco} de 100. ${veredito.resumo}`
+            : carregando
+              ? `Investigando. ${passos.filter((p) => p.result).length} de ${passos.length} verificações concluídas.`
+              : ""}
+        </div>
+
         {erro && (
           <div role="alert" className="mt-6 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
             {erro}
@@ -608,11 +621,11 @@ export default function Home() {
         )}
       </main>
 
-      <footer className="relative border-t border-white/5 px-5 py-6 text-center text-xs leading-relaxed text-slate-600">
+      <footer className="relative border-t border-white/5 px-5 py-6 text-center text-xs leading-relaxed text-slate-500">
         A Sentinela nunca abre os links que você envia. Na dúvida, não clique, não pague e ligue para o número oficial.
         <br />
         Hack Brasil 2026 · Trilha Cibersegurança ·{" "}
-        <a href="https://github.com/gustavokatsuo/sentinela" className="underline-offset-2 hover:text-slate-400 hover:underline">
+        <a href="https://github.com/gustavokatsuo/sentinela" className="underline underline-offset-2 hover:text-slate-300">
           código aberto
         </a>
       </footer>

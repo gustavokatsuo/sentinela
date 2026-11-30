@@ -17,6 +17,8 @@
 :root {
   --fundo: #0b0f14;
   color-scheme: dark;
+  /* slate-500 padrão tem contraste 4,0:1 no fundo escuro; este tom passa no AA (5,3:1) */
+  --color-slate-500: oklch(62% 0.045 257);
 }
 
 /* ---------- Modo claro ---------- */

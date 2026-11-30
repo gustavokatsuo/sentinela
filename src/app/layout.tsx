@@ -5,10 +5,20 @@ import "./globals.css";
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
+const DESCRICAO =
+  "Cole a mensagem suspeita ou envie o print. A Sentinela confere CNPJ, link, chave Pix, boleto e telefone em fontes oficiais e diz, com provas, se é golpe.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL("https://sentinela-topaz.vercel.app"),
   title: "Sentinela: o agente que investiga golpes por você",
-  description:
-    "Cole a mensagem suspeita ou envie o print. A Sentinela confere CNPJ, link, chave Pix, boleto e telefone em fontes oficiais e diz, com provas, se é golpe.",
+  description: DESCRICAO,
+  openGraph: {
+    title: "Sentinela: recebeu uma mensagem estranha? A Sentinela investiga.",
+    description: DESCRICAO,
+    locale: "pt_BR",
+    type: "website",
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 // Aplica as preferências de acessibilidade antes da primeira pintura (sem piscar).

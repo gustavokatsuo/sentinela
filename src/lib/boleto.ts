@@ -26,7 +26,11 @@ function somaMod11(num: string) {
   return soma % 11;
 }
 
-/** DV geral do código de barras de boleto bancário. */
+/**
+ * DV geral do código de barras de boleto bancário.
+ * Limitação do padrão: restos que dariam 0, 10 ou 11 viram "1", então uma parte das
+ * adulterações não muda o DV. Por isso o resultado sempre orienta conferir o beneficiário.
+ */
 export function mod11Bancario(num: string) {
   const dv = 11 - somaMod11(num);
   return dv === 0 || dv === 10 || dv === 11 ? 1 : dv;

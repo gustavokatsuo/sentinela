@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Veredito } from "@/lib/tools";
 import { EXEMPLOS } from "@/lib/exemplos";
+import { Acessibilidade } from "./acessibilidade";
 
 type Passo = { id: number; tool: string; input?: unknown; result?: Record<string, unknown> };
 type Imagem = { media_type: "image/png" | "image/jpeg" | "image/webp" | "image/gif"; data: string; preview: string };
@@ -109,7 +110,7 @@ function Medidor({ valor, cor }: { valor: number; cor: string }) {
   return (
     <div className="relative h-28 w-28 shrink-0">
       <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
-        <circle cx="50" cy="50" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="8" />
+        <circle cx="50" cy="50" r={r} fill="none" style={{ stroke: "color-mix(in oklab, var(--color-white) 10%, transparent)" }} strokeWidth="8" />
         <circle
           cx="50"
           cy="50"
@@ -125,7 +126,7 @@ function Medidor({ valor, cor }: { valor: number; cor: string }) {
       <div className="absolute inset-0 grid place-items-center text-center">
         <div>
           <div className="text-3xl font-bold tabular-nums">{atual}</div>
-          <div className="text-[10px] uppercase tracking-widest text-slate-500">risco</div>
+          <div className="text-[0.65rem] uppercase tracking-widest text-slate-500">risco</div>
         </div>
       </div>
     </div>
@@ -143,14 +144,9 @@ export default function Home() {
   const [carregando, setCarregando] = useState(false);
   const [iniciou, setIniciou] = useState(false);
   const [copiado, setCopiado] = useState(false);
-  const [letraGrande, setLetraGrande] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const investigacaoRef = useRef<HTMLElement>(null);
   const vereditoRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    document.documentElement.style.fontSize = letraGrande ? "19px" : "";
-  }, [letraGrande]);
 
   useEffect(() => {
     if (veredito) vereditoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -259,16 +255,7 @@ export default function Home() {
         <div className="flex items-center gap-2 font-semibold tracking-tight">
           <Escudo className="h-6 w-6" /> Sentinela
         </div>
-        <button
-          onClick={() => setLetraGrande((v) => !v)}
-          aria-pressed={letraGrande}
-          className={`rounded-full border px-3 py-1.5 text-xs transition ${
-            letraGrande ? "border-emerald-400/50 bg-emerald-400/10 text-emerald-300" : "border-white/10 text-slate-300 hover:bg-white/5"
-          }`}
-        >
-          <span className="font-semibold">A</span>
-          <span className="text-[15px] font-semibold">A</span> Letra grande
-        </button>
+        <Acessibilidade />
       </nav>
 
       <main className="relative mx-auto w-full max-w-3xl px-5 pb-16 pt-10 sm:pt-14">
@@ -304,7 +291,7 @@ export default function Home() {
             placeholder="Cole aqui a mensagem suspeita do WhatsApp, SMS ou e-mail. Você também pode arrastar ou colar um print."
             rows={5}
             maxLength={3000}
-            className="w-full resize-none bg-transparent text-[15px] leading-relaxed placeholder:text-slate-500 focus:outline-none"
+            className="w-full resize-none bg-transparent text-[0.95rem] leading-relaxed placeholder:text-slate-500 focus:outline-none"
           />
           {imagem && (
             <div className="relative mb-3 inline-block">
@@ -392,7 +379,7 @@ export default function Home() {
                   },
                 ].map((c) => (
                   <div key={c.tag} className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
-                    <span className="rounded border border-emerald-400/30 px-1.5 py-0.5 font-mono text-[10px] tracking-wider text-emerald-300">
+                    <span className="rounded border border-emerald-400/30 px-1.5 py-0.5 font-mono text-[0.65rem] tracking-wider text-emerald-300">
                       {c.tag}
                     </span>
                     <h3 className="mt-3 font-medium">{c.titulo}</h3>
@@ -485,7 +472,7 @@ export default function Home() {
                   {veredito.sinais.map((s, i) => (
                     <li key={i} className="flex gap-3 rounded-xl border border-white/10 bg-black/25 px-4 py-3">
                       <span
-                        className={`mt-0.5 h-fit shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                        className={`mt-0.5 h-fit shrink-0 rounded px-1.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wider ${
                           s.gravidade === "alta"
                             ? "bg-red-500/15 text-red-300"
                             : s.gravidade === "media"
@@ -583,7 +570,7 @@ function Etapa({
 }) {
   return (
     <li className="fade-up relative flex gap-3">
-      <div className="relative z-10 mt-3.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#0b0f14]">
+      <div className="relative z-10 mt-3.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[var(--fundo)]">
         <IconeStatus status={status} />
       </div>
       <div
@@ -593,7 +580,7 @@ function Etapa({
       >
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {tag && (
-            <span className="rounded border border-white/15 px-1.5 py-0.5 font-mono text-[10px] tracking-wider text-slate-400">{tag}</span>
+            <span className="rounded border border-white/15 px-1.5 py-0.5 font-mono text-[0.65rem] tracking-wider text-slate-400">{tag}</span>
           )}
           <span className={status === "parado" ? "text-slate-500" : "text-slate-200"}>{titulo}</span>
         </div>

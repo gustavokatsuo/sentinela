@@ -51,3 +51,4 @@ Abra http://localhost:3000 e clique em um dos exemplos.
 
 - Os links enviados **nunca são acessados**. A análise usa só o texto do endereço e o registro público do domínio.
 - Nada é armazenado. Os exemplos da demo são fictícios.
+- Proteções contra abuso na API: limite de 5 análises a cada 10 minutos por IP, mensagens de até 3.000 caracteres, imagens de até 4 MB (PNG, JPG, WEBP ou GIF), no máximo 1 busca na web e 8 iterações do agente por análise.

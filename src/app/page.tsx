@@ -60,6 +60,11 @@ export default function Home() {
 
   const lerArquivo = useCallback((file: File) => {
     if (!file.type.startsWith("image/")) return;
+    if (file.size > 4 * 1024 * 1024) {
+      setErro("Imagem muito grande (máximo de 4 MB). Tente um print menor.");
+      return;
+    }
+    setErro(null);
     const reader = new FileReader();
     reader.onload = () => {
       const url = String(reader.result);
@@ -158,6 +163,7 @@ export default function Home() {
           onChange={(e) => setTexto(e.target.value)}
           placeholder="Cole aqui a mensagem suspeita (WhatsApp, SMS, e-mail)…  ou arraste/cole um print"
           rows={5}
+          maxLength={3000}
           className="w-full resize-none bg-transparent text-[15px] leading-relaxed placeholder:text-slate-500 focus:outline-none"
         />
         {imagem && (
